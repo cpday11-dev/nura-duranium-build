@@ -29,6 +29,11 @@ clone_or_update "pmbootstrap"    "cpday11"
 clone_or_update "pmaports"       "cpday11"
 clone_or_update "u-boot-mtk-g99" "cpday11-chainload"
 
+# pmbootstrap checks for an upstream gitlab.nura.eco remote when validating a forked pmaports tree
+if ! git -C "$WORKSPACE/pmaports" remote | grep -qx "upstream"; then
+	git -C "$WORKSPACE/pmaports" remote add upstream "https://gitlab.nura.eco/nura/pmaports.git"
+fi
+
 cat > "$WORKSPACE/pmbootstrap.cfg" <<EOF
 [pmbootstrap]
 aports = $WORKSPACE/pmaports
