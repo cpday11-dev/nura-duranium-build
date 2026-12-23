@@ -628,14 +628,25 @@ echo "=== [7/7] Generating systemd-sysupdate split OTA artifacts & SHA256SUMS ==
 VTY_OTA_NAME="${IMAGE_ID}_${VER}.usr-arm64-verity.${VTY_UUID}.raw.zst"
 USR_OTA_NAME="${IMAGE_ID}_${VER}.usr-arm64.${USR_UUID}.raw.zst"
 
-# Extract exact partition slices and compress with zstd (matches sysupdate.d MatchPattern)
-dd if="$OUT/super_duranium.img" bs=1M skip=$((VTY_OFFSET / 1048576)) count=$((VTY_SIZE / 1048576)) status=none \
+# Extract byte-exact partition slices and compress with zstd (matches sysupdate.d MatchPattern)
+dd if="$OUT/super_duranium.img" bs=4M iflag=skip_bytes,count_bytes \
+	skip="$VTY_OFFSET" count="$VTY_SIZE" status=none \
 	| zstd -T0 -9 -q -o "$OTA_OUT/$VTY_OTA_NAME"
 
-dd if="$OUT/super_duranium.img" bs=4M skip=$((USR_OFFSET / 4194304)) count=$((USR_SIZE / 4194304)) status=none \
+dd if="$OUT/super_duranium.img" bs=4M iflag=skip_bytes,count_bytes \
+	skip="$USR_OFFSET" count="$USR_SIZE" status=none \
 	| zstd -T0 -9 -q -o "$OTA_OUT/$USR_OTA_NAME"
 
 cp -f "$UKI_PATH" "$OTA_OUT/$UKI_NAME"
+
+# Round-trip verify decompressed split OTA images against dm-verity roothash
+echo "Round-trip verifying split OTA .raw.zst images against dm-verity..."
+mkdir -p "$WORK/ota_verify"
+zstd -dc "$OTA_OUT/$VTY_OTA_NAME" > "$WORK/ota_verify/vty.raw"
+zstd -dc "$OTA_OUT/$USR_OTA_NAME" > "$WORK/ota_verify/usr.raw"
+veritysetup verify "$WORK/ota_verify/usr.raw" "$WORK/ota_verify/vty.raw" "$ROOTHASH"
+rm -rf "$WORK/ota_verify"
+echo "Split OTA .raw.zst dm-verity VERIFICATION PASSED!"
 
 # Generate SHA256SUMS matching systemd-sysupdate expectations
 (
