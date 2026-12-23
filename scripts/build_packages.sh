@@ -8,18 +8,7 @@ PMB="$WORKSPACE/pmb.sh"
 
 [ -x "$PMB" ] || { echo "ERROR: $PMB not found. Run setup_workspace.sh first or set WORKSPACE=..." >&2; exit 1; }
 
-PKGS=(
-	linux-postmarketos-mediatek-g99
-	modemmanager
-	nura-oobe
-	nura-tricks
-	device-coolpad-cpday11
-)
-
-echo "=== [1/2] Verifying APKBUILD checksums ==="
-"$PMB" -y checksum "${PKGS[@]}"
-
-echo "=== [2/2] Building aarch64 packages ==="
+echo "=== Building aarch64 packages (verifying APKBUILD sha512sums) ==="
 "$PMB" -y build --lax --arch=aarch64 \
 	linux-postmarketos-mediatek-g99 \
 	modemmanager \
