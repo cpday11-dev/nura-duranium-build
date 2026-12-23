@@ -13,8 +13,9 @@
 #       - coolpad-cpday11_plasma-mobile_edge_<ver>.efi
 #       - SHA256SUMS (+ SHA256SUMS.gpg when OTA_GPG_HOME is set)
 #       - latest.json
-#   - Bare LUKS2 mutable root lives separately on Android UFS `userdata` (225.7 GiB),
-#     auto-initialized on-device on first boot with a unique per-device key.
+#   - Bare LUKS2 mutable root lives separately on Android UFS `userdata` (auto-sized
+#     to the device's userdata partition), auto-initialized on-device on first boot
+#     with a unique per-device key.
 set -euo pipefail
 
 if [ "$(id -u)" -ne 0 ]; then
@@ -503,7 +504,7 @@ printf '%s\n' "$ROOTHASH" > "$OUT/usrhash.txt"
 echo "=== [5/7] Building UKI via ukify ==="
 UKI_NAME="${IMAGE_ID}_${VER}.efi"
 UKI_PATH="$OUT/$UKI_NAME"
-# loglevel=5 (> CONSOLE_LOGLEVEL_QUIET=4) keeps the custom Tomorin/Guga penguin boot logo visible without debug log spam.
+# loglevel=5 (> CONSOLE_LOGLEVEL_QUIET=4) keeps fbcon console output clean without debug log spam.
 # plymouth.enable=0 prevents plymouthd from taking over DRM/VT1 during switch-root and fighting fbcon / Nura OOBE.
 CMDLINE="root=/dev/mapper/root rootfstype=ext4 rw usrhash=${ROOTHASH} mount.usr=/dev/mapper/usr mount.usrfstype=erofs mount.usrflags=ro systemd.gpt_auto=0 ramoops.mem_address=0x48090000 ramoops.mem_size=0xe0000 ramoops.pmsg_size=0x80000 ramoops.console_size=0x40000 ufshcd_core.poll_queues=0 mtk_printk_ctrl.disable_uart=1 plymouth.enable=0 pmos.nosplash loglevel=5 console=tty0"
 

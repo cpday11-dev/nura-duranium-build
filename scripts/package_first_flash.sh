@@ -48,7 +48,8 @@ cp -f "$DURANIUM_OUT/MANIFEST.txt"      "$STAGE_DIR/MANIFEST.txt"
 
 # Generate 64 KiB first-flash userdata sentinel image.
 # On first boot, initrd `cpday11-userdata-init` sees this sentinel and creates
-# a fresh per-device random LUKS2 volume + full 225 GiB ext4 filesystem cleanly.
+# a fresh per-device random LUKS2 volume + full ext4 filesystem sized to the
+# device's actual userdata partition cleanly.
 python3 - "$STAGE_DIR/userdata_init.img" <<'PY'
 import sys
 buf = bytearray(65536)
