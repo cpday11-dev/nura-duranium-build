@@ -226,9 +226,11 @@ rm -rf "${BASE:?}/boot/"*
 systemctl --root="$BASE" preset-all
 systemctl --root="$BASE" enable sshd.service 2>/dev/null || true
 
-# Default timezone, locale, and container mirror preference (all customizable in Nura OOBE)
+# Default timezone, locale, keymap, locked root, and container mirror preference (all customizable in Nura OOBE)
 ln -snf ../usr/share/zoneinfo/Asia/Shanghai "$BASE/etc/localtime"
 printf 'LANG=zh_CN.UTF-8\nLANGUAGE=zh_CN:zh\n' > "$BASE/etc/locale.conf"
+printf 'KEYMAP=us\n' > "$BASE/etc/vconsole.conf"
+sed -i 's/^root::/root:!:/' "$BASE/etc/shadow"
 mkdir -p "$BASE/etc/nura-tricks"
 printf 'tuna\n' > "$BASE/etc/nura-tricks/mirror-mode"
 
@@ -502,7 +504,8 @@ echo "=== [5/7] Building UKI via ukify ==="
 UKI_NAME="${IMAGE_ID}_${VER}.efi"
 UKI_PATH="$OUT/$UKI_NAME"
 # loglevel=5 (> CONSOLE_LOGLEVEL_QUIET=4) keeps the custom Tomorin/Guga penguin boot logo visible without debug log spam.
-CMDLINE="root=/dev/mapper/root rootfstype=ext4 rw usrhash=${ROOTHASH} mount.usr=/dev/mapper/usr mount.usrfstype=erofs mount.usrflags=ro systemd.gpt_auto=0 ramoops.mem_address=0x48090000 ramoops.mem_size=0xe0000 ramoops.pmsg_size=0x80000 ramoops.console_size=0x40000 ufshcd_core.poll_queues=0 mtk_printk_ctrl.disable_uart=1 pmos.nosplash loglevel=5 console=tty0"
+# plymouth.enable=0 prevents plymouthd from taking over DRM/VT1 during switch-root and fighting fbcon / Nura OOBE.
+CMDLINE="root=/dev/mapper/root rootfstype=ext4 rw usrhash=${ROOTHASH} mount.usr=/dev/mapper/usr mount.usrfstype=erofs mount.usrflags=ro systemd.gpt_auto=0 ramoops.mem_address=0x48090000 ramoops.mem_size=0xe0000 ramoops.pmsg_size=0x80000 ramoops.console_size=0x40000 ufshcd_core.poll_queues=0 mtk_printk_ctrl.disable_uart=1 plymouth.enable=0 pmos.nosplash loglevel=5 console=tty0"
 
 ukify build \
 	--linux="$ASSETS/linux.efi" \
