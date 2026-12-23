@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+workspace/
+*.img
+*.simg
+*.zip
+*.tar.*
