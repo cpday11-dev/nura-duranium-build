@@ -172,7 +172,7 @@ EOF
 rm -f "$BUNDLE_ZIP"
 echo "=== Creating first-flash archive $BUNDLE_ZIP ==="
 (cd "$(dirname "$STAGE_DIR")" && zip -1 -r "$BUNDLE_ZIP" "$(basename "$STAGE_DIR")")
-sha256sum "$BUNDLE_ZIP" > "${BUNDLE_ZIP}.sha256"
+(cd "$(dirname "$BUNDLE_ZIP")" && sha256sum "$(basename "$BUNDLE_ZIP")" > "$(basename "$BUNDLE_ZIP").sha256")
 
 echo "=== First-Flash Package Ready ==="
 ls -lh "$BUNDLE_ZIP" "${BUNDLE_ZIP}.sha256"
