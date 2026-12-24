@@ -6,7 +6,7 @@ Clean, reproducible build, LK KVM patching, Android first-flash packaging, and C
 
 - `keys/cpday11-duranium-ota.pub.asc` — Public Ed25519 GPG key embedded in `/usr/lib/systemd/import-pubring.pgp` to verify `SHA256SUMS.gpg` on OTA updates.
 - `scripts/setup_workspace.sh` — Clones `cpday11-dev/pmbootstrap`, `cpday11-dev/pmaports`, and `cpday11-dev/u-boot-mtk-g99`, and creates an isolated `pmbootstrap.cfg`.
-- `scripts/build_packages.sh` — Builds `linux-postmarketos-mediatek-g99`, `modemmanager`, `nura-oobe`, `nura-tricks`, and `device-coolpad-cpday11` (`aarch64`).
+- `scripts/build_packages.sh` — Builds `linux-postmarketos-mediatek-g99`, `mesa-vulkan-panfrost` (PanVK Valhall v9 JM for Mali-G57), `modemmanager`, `nura-oobe`, `nura-tricks`, `plasma-nm`, `plasma-mobile`, and `device-coolpad-cpday11` (`aarch64`).
 - `scripts/build_uboot.sh` — Cross-compiles LK-chainloaded U-Boot and packs Android Boot Header v4 `boot_uboot.img` & `vendor_boot_uboot.img`.
 - `scripts/build_duranium.sh` — Builds the 9.00 GiB nested-GPT `super_duranium.img`, MTK-fastboot-safe `super_duranium.simg`, UKI, and signed split `systemd-sysupdate` OTA artifacts (`.raw.zst` + `.efi` + `SHA256SUMS` + `SHA256SUMS.gpg`).
 - `scripts/patch_lk_kvm.py` — Reproducibly applies the verified 4-byte EL2 `hyp_unmap -> ret` patch to stock MediaTek LK (`lk_a.img`) to enable KVM VHE virtualization.

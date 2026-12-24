@@ -48,6 +48,10 @@ upload_file "$OTA_DIR/SHA256SUMS.gpg" "$OTA_PREFIX/SHA256SUMS.gpg" "application/
 if [ -f "$OTA_DIR/latest.json" ]; then
 	upload_file "$OTA_DIR/latest.json" "$OTA_PREFIX/latest.json" "application/json" "no-cache, max-age=60"
 fi
+for f in "$OTA_DIR"/*.metainfo.xml; do
+	[ -f "$f" ] || continue
+	upload_file "$f" "$OTA_PREFIX/$(basename "$f")" "application/xml; charset=utf-8" "no-cache, max-age=60"
+done
 
 if [ -n "$FIRST_FLASH_ZIP" ] && [ -f "$FIRST_FLASH_ZIP" ]; then
 	upload_file "$FIRST_FLASH_ZIP" "$RELEASE_PREFIX/$(basename "$FIRST_FLASH_ZIP")" "application/zip" "public, max-age=31536000, immutable"

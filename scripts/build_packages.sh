@@ -11,11 +11,18 @@ PMB="$WORKSPACE/pmb.sh"
 echo "=== Building aarch64 packages (verifying APKBUILD sha512sums) ==="
 "$PMB" -y build --lax --arch=aarch64 \
 	linux-postmarketos-mediatek-g99 \
+	mesa-vulkan-panfrost
+
+# Use --no-cross for GCC/CMake/Meson userspace packages to avoid Alpine GCC 15
+# crossdirect liblto_plugin.so mismatch on x86_64 hosts.
+"$PMB" --no-cross -y build --lax --arch=aarch64 \
 	modemmanager \
 	nura-oobe \
-	nura-tricks
+	nura-tricks \
+	plasma-nm \
+	plasma-mobile
 
-"$PMB" -y build --lax --arch=aarch64 device-coolpad-cpday11
+"$PMB" --no-cross -y build --lax --arch=aarch64 device-coolpad-cpday11
 
 echo "=== Built packages in $WORKSPACE/work/packages/edge/aarch64 ==="
 ls -lh "$WORKSPACE/work/packages/edge/aarch64"/*.apk

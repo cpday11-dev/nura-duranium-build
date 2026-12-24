@@ -13,6 +13,7 @@
 #       - coolpad-cpday11_plasma-mobile_edge_<ver>.efi
 #       - SHA256SUMS (+ SHA256SUMS.gpg when OTA_GPG_HOME is set)
 #       - latest.json
+#       - eco.nura.duranium.cpday11.metainfo.xml (AppStream metadata for KDE Discover)
 #   - Bare LUKS2 mutable root lives separately on Android UFS `userdata` (auto-sized
 #     to the device's userdata partition), auto-initialized on-device on first boot
 #     with a unique per-device key.
@@ -157,6 +158,7 @@ BASE_PKGS=(
 	i2c-tools
 	usbutils
 	tmux
+	vulkan-tools
 	musl-locales
 	font-noto
 	font-noto-cjk
@@ -684,6 +686,43 @@ cat > "$OTA_OUT/latest.json" <<EOF
     "uki": "$UKI_NAME"
   }
 }
+EOF
+
+RELEASE_DATE="$(printf '%s' "$VER" | sed -nE 's/^([0-9]{4})([0-9]{2})([0-9]{2}).*/\1-\2-\3/p')"
+[ -n "$RELEASE_DATE" ] || RELEASE_DATE="$(date -u +%Y-%m-%d)"
+cat > "$OTA_OUT/eco.nura.duranium.cpday11.metainfo.xml" <<EOF
+<?xml version="1.0" encoding="utf-8"?>
+<component type="operating-system">
+  <id>eco.nura.duranium.cpday11</id>
+  <name>Nura Duranium (Coolpad CPDAY11)</name>
+  <name xml:lang="zh-CN">Nura Duranium 系统更新（酷派 CPDAY11）</name>
+  <name xml:lang="zh-TW">Nura Duranium 系統更新（酷派 CPDAY11）</name>
+  <summary>Immutable A/B Plasma Mobile operating system for Coolpad CPDAY11</summary>
+  <summary xml:lang="zh-CN">面向酷派 CPDAY11 的不可变 A/B 分区 Plasma Mobile 操作系统</summary>
+  <summary xml:lang="zh-TW">面向酷派 CPDAY11 的不可變 A/B 分割區 Plasma Mobile 作業系統</summary>
+  <pkgname>host</pkgname>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <description>
+    <p>Nura Duranium is an immutable, dm-verity verified A/B operating system based on postmarketOS edge and Mainline Linux 7.4 for Coolpad CPDAY11 (MediaTek MT6789 / Helio G99), delivered via signed systemd-sysupdate OTA images.</p>
+    <p xml:lang="zh-CN">Nura Duranium 是面向酷派 CPDAY11（联发科 MT6789 / Helio G99）的不可变操作系统，基于 postmarketOS edge 与主线 Linux 7.4，采用 dm-verity 校验与签名 A/B 分区 systemd-sysupdate OTA 更新。</p>
+  </description>
+  <url type="homepage">https://github.com/cpday11-dev/docs</url>
+  <url type="bugtracker">https://github.com/cpday11-dev/nura-duranium-build/issues</url>
+  <url type="vcs-browser">https://github.com/cpday11-dev/nura-duranium-build</url>
+  <developer id="io.github.cpday11-dev">
+    <name>cpday11-dev</name>
+  </developer>
+  <releases>
+    <release version="$VER" date="$RELEASE_DATE" type="development">
+      <description>
+        <p>Nura Duranium system update $VER (Kernel $KVER) for Coolpad CPDAY11.</p>
+        <p xml:lang="zh-CN">酷派 CPDAY11 Nura Duranium 系统更新 $VER（内核 $KVER）。</p>
+      </description>
+    </release>
+  </releases>
+  <content_rating type="oars-1.1"/>
+</component>
 EOF
 
 cat > "$OUT/MANIFEST.txt" <<EOF
