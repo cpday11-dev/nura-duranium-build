@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 # Assemble the complete Android -> Nura Duranium first-flash fastboot bundle
-# (including the KVM-enabled modified LK image, U-Boot, AVB-disabled vbmeta*,
-# empty dtbo/init_boot, super_duranium.simg, userdata_init.img, and cross-platform
-# flash_nura.sh / flash_nura.bat scripts).
+# (including the KVM-enabled modified LK image, EDK2/UEFI boot/vendor_boot
+# images, AVB-disabled vbmeta*, empty dtbo/init_boot, super_duranium.simg,
+# userdata_init.img, and cross-platform flash_nura.sh / flash_nura.bat scripts).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 WORKSPACE="${WORKSPACE:-$REPO_ROOT/workspace}"
 DURANIUM_OUT="${DURANIUM_OUT:-$WORKSPACE/duranium_out/out}"
+BOOT_MODE="${BOOT_MODE:-edk2}"
+EDK2_OUT="${EDK2_OUT:-$WORKSPACE/edk2_out}"
 UBOOT_OUT="${UBOOT_OUT:-$WORKSPACE/uboot_out}"
 LK_KVM_IMG="${LK_KVM_IMG:-}"
 VBMETA_DIR="${VBMETA_DIR:-}"
@@ -20,12 +22,34 @@ BUNDLE_ZIP="${BUNDLE_ZIP:-$WORKSPACE/nura-duranium-cpday11-${VER}-first-flash.zi
 [ -f "$LK_KVM_IMG" ] || { echo "ERROR: Set LK_KVM_IMG=/path/to/lk_kvm.img (generate via patch_lk_kvm.py)" >&2; exit 1; }
 [ -d "$VBMETA_DIR" ] || { echo "ERROR: Set VBMETA_DIR=/path/to/dir-with-vbmeta*.img" >&2; exit 1; }
 
+case "$BOOT_MODE" in
+	edk2)
+		BOOT_SRC="$EDK2_OUT/boot_edk2_release.img"
+		[ -f "$BOOT_SRC" ] || BOOT_SRC="$EDK2_OUT/boot_edk2.img"
+		VENDOR_BOOT_SRC="$EDK2_OUT/vendor_boot_edk2.img"
+		BOOT_NAME="boot_edk2.img"
+		VENDOR_BOOT_NAME="vendor_boot_edk2.img"
+		BOOT_LABEL="LK-chainloaded EDK2 UEFI (Project Mu / Silicium)"
+		;;
+	uboot)
+		BOOT_SRC="$UBOOT_OUT/boot_uboot.img"
+		VENDOR_BOOT_SRC="$UBOOT_OUT/vendor_boot_uboot.img"
+		BOOT_NAME="boot_uboot.img"
+		VENDOR_BOOT_NAME="vendor_boot_uboot.img"
+		BOOT_LABEL="LK-chainloaded U-Boot"
+		;;
+	*)
+		echo "ERROR: Unsupported BOOT_MODE='$BOOT_MODE' (expected 'edk2' or 'uboot')" >&2
+		exit 1
+		;;
+esac
+
 for f in \
 	"$DURANIUM_OUT/super_duranium.simg" \
 	"$DURANIUM_OUT/dtbo.img" \
 	"$DURANIUM_OUT/init_boot.img" \
-	"$UBOOT_OUT/boot_uboot.img" \
-	"$UBOOT_OUT/vendor_boot_uboot.img" \
+	"$BOOT_SRC" \
+	"$VENDOR_BOOT_SRC" \
 	"$VBMETA_DIR/vbmeta.img" \
 	"$VBMETA_DIR/vbmeta_system.img" \
 	"$VBMETA_DIR/vbmeta_vendor.img"; do
@@ -35,16 +59,17 @@ done
 rm -rf "$STAGE_DIR"
 mkdir -p "$STAGE_DIR"
 
-cp -f "$LK_KVM_IMG"                     "$STAGE_DIR/lk.img"
-cp -f "$UBOOT_OUT/boot_uboot.img"       "$STAGE_DIR/boot_uboot.img"
-cp -f "$UBOOT_OUT/vendor_boot_uboot.img" "$STAGE_DIR/vendor_boot_uboot.img"
-cp -f "$DURANIUM_OUT/dtbo.img"          "$STAGE_DIR/dtbo.img"
-cp -f "$DURANIUM_OUT/init_boot.img"     "$STAGE_DIR/init_boot.img"
-cp -f "$VBMETA_DIR/vbmeta.img"          "$STAGE_DIR/vbmeta.img"
-cp -f "$VBMETA_DIR/vbmeta_system.img"   "$STAGE_DIR/vbmeta_system.img"
-cp -f "$VBMETA_DIR/vbmeta_vendor.img"   "$STAGE_DIR/vbmeta_vendor.img"
+cp -f "$LK_KVM_IMG"                       "$STAGE_DIR/lk.img"
+cp -f "$BOOT_SRC"                         "$STAGE_DIR/$BOOT_NAME"
+cp -f "$VENDOR_BOOT_SRC"                  "$STAGE_DIR/$VENDOR_BOOT_NAME"
+cp -f "$DURANIUM_OUT/dtbo.img"            "$STAGE_DIR/dtbo.img"
+cp -f "$DURANIUM_OUT/init_boot.img"       "$STAGE_DIR/init_boot.img"
+cp -f "$VBMETA_DIR/vbmeta.img"            "$STAGE_DIR/vbmeta.img"
+cp -f "$VBMETA_DIR/vbmeta_system.img"     "$STAGE_DIR/vbmeta_system.img"
+cp -f "$VBMETA_DIR/vbmeta_vendor.img"     "$STAGE_DIR/vbmeta_vendor.img"
 cp -f "$DURANIUM_OUT/super_duranium.simg" "$STAGE_DIR/super_duranium.simg"
-cp -f "$DURANIUM_OUT/MANIFEST.txt"      "$STAGE_DIR/MANIFEST.txt"
+cp -f "$DURANIUM_OUT/MANIFEST.txt"        "$STAGE_DIR/MANIFEST.txt"
+printf 'Bootloader: %s (%s + %s)\n' "$BOOT_LABEL" "$BOOT_NAME" "$VENDOR_BOOT_NAME" >> "$STAGE_DIR/MANIFEST.txt"
 
 # Generate 64 KiB first-flash userdata sentinel image.
 # On first boot, initrd `cpday11-userdata-init` sees this sentinel and creates
@@ -58,13 +83,13 @@ buf[:len(magic)] = magic
 open(sys.argv[1], "wb").write(buf)
 PY
 
-cat > "$STAGE_DIR/flash_nura.sh" <<'EOF'
+cat > "$STAGE_DIR/flash_nura.sh" <<EOF
 #!/usr/bin/env bash
 # First-flash installer: Android / PixelOS -> Nura Duranium (Coolpad CPDAY11)
 set -euo pipefail
 
-DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-cd "$DIR"
+DIR="\$(cd "\$(dirname "\${BASH_SOURCE[0]}")" && pwd)"
+cd "\$DIR"
 
 echo "================================================================"
 echo "  Coolpad CPDAY11 — Nura Duranium First-Flash Installer"
@@ -73,33 +98,33 @@ echo "WARNING: This will replace Android super, boot partitions, LK"
 echo "         (with KVM EL2 patch), and WIPE userdata!"
 echo "Make sure you have backed up personal data and are in fastboot."
 echo ""
-if [ "${YES:-0}" != "1" ]; then
+if [ "\${YES:-0}" != "1" ]; then
 	read -r -p "Type YES to continue: " ans
-	[ "$ans" = "YES" ] || { echo "Aborted."; exit 1; }
+	[ "\$ans" = "YES" ] || { echo "Aborted."; exit 1; }
 fi
 
 echo "==> Checking fastboot device..."
 fastboot devices
-SLOT="$(fastboot getvar current-slot 2>&1 | awk -F': ' '/current-slot/{print $2}' | tr -d '\r\n ')"
-[ -n "$SLOT" ] || SLOT="a"
-echo "==> Active slot: _$SLOT"
+SLOT="\$(fastboot getvar current-slot 2>&1 | awk -F': ' '/current-slot/{print \$2}' | tr -d '\\r\\n ')"
+[ -n "\$SLOT" ] || SLOT="a"
+echo "==> Active slot: _\$SLOT"
 
 echo "==> [1/6] Flashing KVM-enabled LK to both lk_a and lk_b..."
 fastboot flash lk_a lk.img
 fastboot flash lk_b lk.img
 
-echo "==> [2/6] Disabling AVB verification on vbmeta_${SLOT}..."
-fastboot --disable-verity --disable-verification flash "vbmeta_${SLOT}" vbmeta.img
-fastboot --disable-verity --disable-verification flash "vbmeta_system_${SLOT}" vbmeta_system.img
-fastboot --disable-verity --disable-verification flash "vbmeta_vendor_${SLOT}" vbmeta_vendor.img
+echo "==> [2/6] Disabling AVB verification on vbmeta_\${SLOT}..."
+fastboot --disable-verity --disable-verification flash "vbmeta_\${SLOT}" vbmeta.img
+fastboot --disable-verity --disable-verification flash "vbmeta_system_\${SLOT}" vbmeta_system.img
+fastboot --disable-verity --disable-verification flash "vbmeta_vendor_\${SLOT}" vbmeta_vendor.img
 
-echo "==> [3/6] Flashing LK-chainloaded U-Boot + clean dtbo/init_boot to slot _${SLOT}..."
-fastboot flash "boot_${SLOT}" boot_uboot.img
-fastboot flash "vendor_boot_${SLOT}" vendor_boot_uboot.img
-fastboot flash "dtbo_${SLOT}" dtbo.img
-fastboot flash "init_boot_${SLOT}" init_boot.img
+echo "==> [3/6] Flashing ${BOOT_LABEL} + clean dtbo/init_boot to slot _\${SLOT}..."
+fastboot flash "boot_\${SLOT}" ${BOOT_NAME}
+fastboot flash "vendor_boot_\${SLOT}" ${VENDOR_BOOT_NAME}
+fastboot flash "dtbo_\${SLOT}" dtbo.img
+fastboot flash "init_boot_\${SLOT}" init_boot.img
 
-echo "==> [4/6] Flashing Nura Duranium immutable super image (~1.8 GiB)..."
+echo "==> [4/6] Flashing Nura Duranium immutable super image (~2.0 GiB)..."
 fastboot flash super super_duranium.simg
 
 echo "==> [5/6] Initializing userdata for first-boot per-device LUKS2..."
@@ -112,7 +137,7 @@ echo "Done! First boot initializes LUKS2 on userdata (~5s) then opens Nura OOBE.
 EOF
 chmod +x "$STAGE_DIR/flash_nura.sh"
 
-cat > "$STAGE_DIR/flash_nura.bat" <<'EOF'
+cat > "$STAGE_DIR/flash_nura.bat" <<EOF
 @echo off
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
@@ -144,9 +169,9 @@ fastboot --disable-verity --disable-verification flash vbmeta_%SLOT% vbmeta.img 
 fastboot --disable-verity --disable-verification flash vbmeta_system_%SLOT% vbmeta_system.img || exit /b 1
 fastboot --disable-verity --disable-verification flash vbmeta_vendor_%SLOT% vbmeta_vendor.img || exit /b 1
 
-echo [3/6] Flashing LK-chainloaded U-Boot + clean dtbo/init_boot to slot _%SLOT%...
-fastboot flash boot_%SLOT% boot_uboot.img || exit /b 1
-fastboot flash vendor_boot_%SLOT% vendor_boot_uboot.img || exit /b 1
+echo [3/6] Flashing ${BOOT_LABEL} + clean dtbo/init_boot to slot _%SLOT%...
+fastboot flash boot_%SLOT% ${BOOT_NAME} || exit /b 1
+fastboot flash vendor_boot_%SLOT% ${VENDOR_BOOT_NAME} || exit /b 1
 fastboot flash dtbo_%SLOT% dtbo.img || exit /b 1
 fastboot flash init_boot_%SLOT% init_boot.img || exit /b 1
 
@@ -165,7 +190,7 @@ EOF
 
 (
 	cd "$STAGE_DIR"
-	sha256sum lk.img boot_uboot.img vendor_boot_uboot.img dtbo.img init_boot.img \
+	sha256sum lk.img "$BOOT_NAME" "$VENDOR_BOOT_NAME" dtbo.img init_boot.img \
 		vbmeta.img vbmeta_system.img vbmeta_vendor.img super_duranium.simg userdata_init.img \
 		flash_nura.sh flash_nura.bat MANIFEST.txt > SHA256SUMS.txt
 )

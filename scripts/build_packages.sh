@@ -16,13 +16,20 @@ echo "=== Building aarch64 packages (verifying APKBUILD sha512sums) ==="
 # Use --no-cross for GCC/CMake/Meson userspace packages to avoid Alpine GCC 15
 # crossdirect liblto_plugin.so mismatch on x86_64 hosts.
 "$PMB" --no-cross -y build --lax --arch=aarch64 \
+	cable-uhid-bridge \
 	modemmanager \
 	nura-oobe \
 	nura-tricks \
 	plasma-nm \
-	plasma-mobile
+	plasma-mobile \
+	postmarketos-ui-plasma-mobile
 
 "$PMB" --no-cross -y build --lax --arch=aarch64 device-coolpad-cpday11
+
+if [ "${SKIP_PANVK_GLIBC:-0}" != "1" ]; then
+	echo "=== Building Ubuntu 24.04 glibc PanVK v9 driver for nura-tricks containers ==="
+	WORKSPACE="$WORKSPACE" "$SCRIPT_DIR/build_panvk_glibc.sh"
+fi
 
 echo "=== Built packages in $WORKSPACE/work/packages/edge/aarch64 ==="
 ls -lh "$WORKSPACE/work/packages/edge/aarch64"/*.apk

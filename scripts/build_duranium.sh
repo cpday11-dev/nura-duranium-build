@@ -35,6 +35,8 @@ OTA_OUT="$OUT/ota"
 APK_STATIC="${APK_STATIC:-$WORKSPACE/work/apk.static}"
 LOCAL_REPO="${LOCAL_REPO:-$WORKSPACE/work/packages/edge}"
 APK_CACHE="${APK_CACHE:-$WORKSPACE/work/cache_apk_aarch64}"
+PANVK_GLIBC_OUT="${PANVK_GLIBC_OUT:-$WORKSPACE/panvk_glibc_out}"
+SKIP_PANVK_GLIBC="${SKIP_PANVK_GLIBC:-0}"
 QEMU_STATIC="${QEMU_STATIC:-/usr/bin/qemu-aarch64-static}"
 PUBKEY_ASC="${PUBKEY_ASC:-$REPO_ROOT/keys/cpday11-duranium-ota.pub.asc}"
 OTA_GPG_HOME="${OTA_GPG_HOME:-}"
@@ -58,6 +60,11 @@ for req in "$APK_STATIC" "$QEMU_STATIC" "$PUBKEY_ASC"; do
 	[ -e "$req" ] || { echo "FATAL: Missing required file: $req" >&2; exit 1; }
 done
 [ -d "$LOCAL_REPO" ] || { echo "FATAL: Local package repo missing: $LOCAL_REPO (run build_packages.sh first)" >&2; exit 1; }
+if [ "$SKIP_PANVK_GLIBC" != "1" ]; then
+	for req in "$PANVK_GLIBC_OUT/libvulkan_panfrost.so" "$PANVK_GLIBC_OUT/nura_panvk_icd.aarch64.json"; do
+		[ -f "$req" ] || { echo "FATAL: Missing Ubuntu 24.04 glibc PanVK artifact: $req (run build_panvk_glibc.sh or build_packages.sh first)" >&2; exit 1; }
+	done
+fi
 
 cleanup() {
 	set +e
@@ -129,6 +136,14 @@ BASE_PKGS=(
 	device-coolpad-cpday11-systemd
 	device-coolpad-cpday11-duranium
 	postmarketos-ui-plasma-mobile
+	firefox
+	mobile-config-firefox
+	keepassxc
+	keepassxc-browser
+	keepassxc-firefox-manifest
+	cable-uhid-bridge
+	cable-uhid-bridge-systemd
+	fido2
 	dolphin
 	kclock
 	krecorder
@@ -178,14 +193,41 @@ BASE_PKGS=(
 	--allow-untrusted \
 	add "${BASE_PKGS[@]}"
 
-# Exclude mutable apk GUI backends
+# Exclude mutable apk GUI backends and all non-Firefox web browsers
 "$APK_STATIC" \
 	--arch aarch64 \
 	--root "$BASE" \
 	--allow-untrusted \
-	del --no-network gnome-software-plugin-apk discover-backend-apk 2>/dev/null || true
+	del --no-network \
+		gnome-software-plugin-apk \
+		discover-backend-apk \
+		angelfish \
+		angelfish-lang \
+		falkon \
+		falkon-lang \
+		chromium \
+		chromium-lang \
+		konqueror \
+		konqueror-lang \
+		epiphany \
+		epiphany-lang \
+		firefox-esr \
+		firefox-esr-intl 2>/dev/null || true
 
 "$APK_STATIC" --arch aarch64 --root "$BASE" list --installed | sort > "$OUT/packages.txt"
+
+# Enforce single-browser policy (Firefox only) and passkey stack presence
+if grep -qE '^(angelfish|chromium|epiphany|falkon|firefox-esr|konqueror|librewolf|midori|qutebrowser)-' "$OUT/packages.txt"; then
+	echo "FATAL: Unexpected non-Firefox browser found in rootfs!" >&2
+	grep -E '^(angelfish|chromium|epiphany|falkon|firefox-esr|konqueror|librewolf|midori|qutebrowser)-' "$OUT/packages.txt" >&2
+	exit 1
+fi
+for req_pkg in firefox mobile-config-firefox keepassxc keepassxc-browser keepassxc-firefox-manifest cable-uhid-bridge cable-uhid-bridge-systemd; do
+	if ! grep -qE "^${req_pkg}-[0-9]" "$OUT/packages.txt"; then
+		echo "FATAL: Required browser/passkey package missing from rootfs: $req_pkg" >&2
+		exit 1
+	fi
+done
 
 teardown_apk_root "$BASE"
 
@@ -225,8 +267,9 @@ cp -a "$BASE/usr/lib/udev/rules.d/90-cpday11-super.rules" "$ASSETS/cpday11_initr
 # Remove /boot contents from base tree (boot lives on ESP)
 rm -rf "${BASE:?}/boot/"*
 
-# Apply systemd system presets BEFORE moving /etc to confext
+# Apply systemd system & user presets BEFORE moving /etc to confext
 systemctl --root="$BASE" preset-all
+systemctl --root="$BASE" --global preset-all
 systemctl --root="$BASE" enable sshd.service 2>/dev/null || true
 
 # Default timezone, locale, keymap, locked root, and container mirror preference (all customizable in Nura OOBE)
@@ -262,6 +305,20 @@ ln -snf ../usr/lib/os-release "$BASE/etc/os-release"
 mkdir -p "$BASE/usr/lib/systemd"
 gpg --dearmor < "$PUBKEY_ASC" > "$BASE/usr/lib/systemd/import-pubring.pgp"
 cp -f "$BASE/usr/lib/systemd/import-pubring.pgp" "$OUT/import-pubring.pgp"
+
+# Install Ubuntu 24.04 glibc PanVK v9 driver for Distrobox/Podman Steam & DXVK containers
+PANVK_GLIBC_SHA256="skipped"
+if [ "$SKIP_PANVK_GLIBC" != "1" ]; then
+	install -Dm755 "$PANVK_GLIBC_OUT/libvulkan_panfrost.so" \
+		"$BASE/usr/lib/nura-glibc-vulkan/libvulkan_panfrost.so"
+	install -Dm644 "$PANVK_GLIBC_OUT/nura_panvk_icd.aarch64.json" \
+		"$BASE/usr/share/nura-glibc-vulkan/nura_panvk_icd.aarch64.json"
+	if [ -f "$PANVK_GLIBC_OUT/SHA256SUMS" ]; then
+		install -Dm644 "$PANVK_GLIBC_OUT/SHA256SUMS" \
+			"$BASE/usr/share/nura-glibc-vulkan/SHA256SUMS"
+	fi
+	PANVK_GLIBC_SHA256="$(sha256sum "$PANVK_GLIBC_OUT/libvulkan_panfrost.so" | awk '{print $1}')"
+fi
 
 # Generate sysusers.d and tmpfiles.d config for Alpine system users
 mkdir -p "$BASE/usr/lib/sysusers.d" "$BASE/usr/lib/tmpfiles.d"
@@ -734,6 +791,7 @@ UKI: $UKI_NAME
 usrhash: $ROOTHASH
 usr-verity UUID: $VTY_UUID
 usr UUID: $USR_UUID
+panvk-glibc sha256: $PANVK_GLIBC_SHA256
 cmdline: $CMDLINE
 super_duranium.img size: $(stat -c%s "$OUT/super_duranium.img") bytes (4096-byte sectors)
 EOF
