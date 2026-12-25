@@ -17,6 +17,7 @@ echo "=== Building aarch64 packages (verifying APKBUILD sha512sums) ==="
 # crossdirect liblto_plugin.so mismatch on x86_64 hosts.
 "$PMB" --no-cross -y build --lax --arch=aarch64 \
 	cable-uhid-bridge \
+	discover \
 	modemmanager \
 	nura-oobe \
 	nura-tricks \
