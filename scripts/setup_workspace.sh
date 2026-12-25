@@ -27,6 +27,7 @@ clone_or_update() {
 
 clone_or_update "pmbootstrap"    "cpday11"
 clone_or_update "pmaports"       "cpday11"
+clone_or_update "Mu-Silicium"    "cpday11"
 clone_or_update "u-boot-mtk-g99" "cpday11-chainload"
 
 # pmbootstrap checks for an upstream gitlab.nura.eco remote and reads upstream/main:channels.cfg
@@ -72,5 +73,5 @@ chmod +x "$WORKSPACE/pmb.sh"
 echo "=== Workspace ready at $WORKSPACE ==="
 echo "Next steps:"
 echo "  1. WORKSPACE=$WORKSPACE $SCRIPT_DIR/build_packages.sh"
-echo "  2. WORKSPACE=$WORKSPACE $SCRIPT_DIR/build_uboot.sh"
+echo "  2. WORKSPACE=$WORKSPACE $SCRIPT_DIR/build_edk2.sh   # (or build_uboot.sh for legacy U-Boot)"
 echo "  3. sudo WORKSPACE=$WORKSPACE $SCRIPT_DIR/build_duranium.sh [VERSION]"
