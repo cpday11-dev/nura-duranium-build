@@ -20,6 +20,7 @@ echo "=== Building aarch64 packages (verifying APKBUILD sha512sums) ==="
 	modemmanager \
 	nura-oobe \
 	nura-tricks \
+	opengps-mtk \
 	plasma-nm \
 	plasma-mobile \
 	postmarketos-ui-plasma-mobile
