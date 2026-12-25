@@ -5,10 +5,10 @@ Clean, reproducible build, LK KVM patching, Android first-flash packaging, and C
 ## Repository Layout
 
 - `keys/cpday11-duranium-ota.pub.asc` — Public Ed25519 GPG key embedded in `/usr/lib/systemd/import-pubring.pgp` to verify `SHA256SUMS.gpg` on OTA updates.
-- `scripts/setup_workspace.sh` — Clones `cpday11-dev/pmbootstrap`, `cpday11-dev/pmaports`, `cpday11-dev/Mu-Silicium`, and `cpday11-dev/u-boot-mtk-g99`, and creates an isolated `pmbootstrap.cfg`.
+- `scripts/setup_workspace.sh` — Clones `cpday11-dev/pmbootstrap`, `cpday11-dev/pmaports`, `cpday11-dev/edk2-mt6789`, and `cpday11-dev/u-boot-mtk-g99`, and creates an isolated `pmbootstrap.cfg`.
 - `scripts/build_packages.sh` — Builds `linux-postmarketos-mediatek-g99`, `mesa-vulkan-panfrost` (host musl PanVK Valhall v9 JM for Mali-G57), `cable-uhid-bridge`, `modemmanager`, `nura-oobe`, `nura-tricks`, `plasma-nm`, `plasma-mobile`, `postmarketos-ui-plasma-mobile`, `device-coolpad-cpday11` (`aarch64`), and invokes `build_panvk_glibc.sh`.
 - `scripts/build_panvk_glibc.sh` — Reproducibly cross-compiles an Ubuntu 24.04 (`noble`, `GLIBC <= 2.39`) glibc `aarch64` `libvulkan_panfrost.so` + ICD manifest inside a cached `podman`/`docker` `ubuntu:24.04` builder container (with ABI gate checks) for Distrobox/Steam/DXVK containers.
-- `scripts/build_edk2.sh` — Builds default LK-chainloaded EDK2 / Project Mu UEFI (`cpday11-dev/Mu-Silicium`, `BOOT_MODE=edk2`) and packs Android Boot Header v4 `boot_edk2_release.img` & `vendor_boot_edk2.img` into `workspace/edk2_out/`.
+- `scripts/build_edk2.sh` — Builds default LK-chainloaded EDK2 / Project Mu UEFI (`cpday11-dev/edk2-mt6789`, `BOOT_MODE=edk2`) and packs Android Boot Header v4 `boot_edk2_release.img` & `vendor_boot_edk2.img` into `workspace/edk2_out/`.
 - `scripts/build_uboot.sh` — Cross-compiles legacy LK-chainloaded U-Boot (`BOOT_MODE=uboot`) and packs Android Boot Header v4 `boot_uboot.img` & `vendor_boot_uboot.img`.
 - `scripts/build_duranium.sh` — Builds the 9.00 GiB nested-GPT `super_duranium.img`, MTK-fastboot-safe `super_duranium.simg`, UKI, and signed split `systemd-sysupdate` OTA artifacts (`.raw.zst` + `.efi` + `SHA256SUMS` + `SHA256SUMS.gpg`).
 - `scripts/patch_lk_kvm.py` — Reproducibly applies the verified 4-byte EL2 `hyp_unmap -> ret` patch to stock MediaTek LK (`lk_a.img`) to enable KVM VHE virtualization.

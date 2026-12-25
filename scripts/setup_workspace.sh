@@ -27,7 +27,7 @@ clone_or_update() {
 
 clone_or_update "pmbootstrap"    "cpday11"
 clone_or_update "pmaports"       "cpday11"
-clone_or_update "Mu-Silicium"    "cpday11"
+clone_or_update "edk2-mt6789"    "cpday11"
 clone_or_update "u-boot-mtk-g99" "cpday11-chainload"
 
 # pmbootstrap checks for an upstream gitlab.nura.eco remote and reads upstream/main:channels.cfg

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build LK-chainloaded EDK2 / Project Mu UEFI (cpday11-dev/Mu-Silicium) for
+# Build LK-chainloaded EDK2 / Project Mu UEFI (cpday11-dev/edk2-mt6789) for
 # Coolpad CPDAY11 (MT6789) and export Android Boot Header v4 boot_edk2_*.img
 # and vendor_boot_edk2.img into $WORKSPACE/edk2_out.
 set -euo pipefail
@@ -7,13 +7,13 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 WORKSPACE="${WORKSPACE:-$REPO_ROOT/workspace}"
-EDK2_DIR="${EDK2_DIR:-$WORKSPACE/Mu-Silicium}"
+EDK2_DIR="${EDK2_DIR:-$WORKSPACE/edk2-mt6789}"
 OUT_DIR="${OUT_DIR:-$WORKSPACE/edk2_out}"
 VENV_DIR="${VENV_DIR:-$WORKSPACE/.edk2-venv}"
 KERNEL_DTB="${KERNEL_DTB:-}"
 DTB_IMG="${DTB_IMG:-}"
 
-[ -d "$EDK2_DIR" ] || { echo "ERROR: Mu-Silicium directory not found at $EDK2_DIR (run setup_workspace.sh first)" >&2; exit 1; }
+[ -d "$EDK2_DIR" ] || { echo "ERROR: edk2-mt6789 directory not found at $EDK2_DIR (run setup_workspace.sh first)" >&2; exit 1; }
 
 # Prepare isolated Python virtual environment for Project Mu stuart tools
 if [ ! -x "$VENV_DIR/bin/python3" ]; then
